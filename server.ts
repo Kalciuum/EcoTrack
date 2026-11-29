@@ -517,6 +517,57 @@ Keep prose concise, quantitative, and directly grounded in the provided metrics.
   }
 });
 
+// 6. AI Sustainability Assistant Chat
+app.post('/api/ai/assistant', async (req: Request, res: Response) => {
+  try {
+    const { message, history, campusContext } = req.body as {
+      message?: string;
+      history?: Array<{ role: 'user' | 'model'; text: string }>;
+      campusContext?: string;
+    };
+
+    if (!message || message.trim().length < 2) {
+      return res.status(400).json({
+        error: 'Please enter a question (at least 2 characters).',
+      });
+    }
+
+    const ai = getAiClient();
+
+    const conversationLines = Array.isArray(history)
+      ? history
+          .slice(-8)
+          .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.text}`)
+          .join('\n')
+      : '';
+
+    const prompt = `${
+      conversationLines ? `Previous conversation:\n${conversationLines}\n\n` : ''
+    }User question: ${message.trim()}`;
+
+    const response = await callWithRetry(() =>
+      ai.models.generateContent({
+        model: MODEL_NAME,
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          systemInstruction: `You are the EcoTrack Campus Sustainability Assistant helping university administrators, campus vendors, students, and sustainability officers eliminate single-use plastics.
+Be concise, practical, accurate, and grounded in campus waste management best practices (resin identification #1-#7, BPI compostables, bagasse, seaweed-coated paper, stainless reusable programs, and campus directives P-01 through P-05).
+${campusContext ? `Live campus snapshot:\n${campusContext}` : ''}`,
+        },
+      })
+    );
+
+    return res.json({
+      reply:
+        response.text?.trim() ||
+        'I could not generate an answer for that question. Please try rephrasing.',
+    });
+  } catch (err) {
+    return handleAiError(res, err, 'AI Sustainability Assistant failed to respond.');
+  }
+});
+
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
