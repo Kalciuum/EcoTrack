@@ -21,6 +21,7 @@ import {
   WasteReport,
 } from '../types';
 import { computeVendorMetrics } from '../utils/ecoPoints';
+import { getStatusDisplayLabel } from './StatusBadge';
 
 interface ReportsAndHistoryProps {
   vendors: Vendor[];
@@ -37,9 +38,9 @@ export function ReportsAndHistory({
   wasteReports,
   activityLog,
 }: ReportsAndHistoryProps) {
-  const [timeframe, setTimeframe] = useState('Nov 2026 Monthly Audit');
+  const [timeframe, setTimeframe] = useState('Nov 2026 Monthly Review');
   const [focusArea, setFocusArea] = useState(
-    'Single-Use Plastic Elimination & Vendor Readiness'
+    'Cutting Single-Use Plastics & Shop Readiness'
   );
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export function ReportsAndHistory({
 
   const vendorMetrics = computeVendorMetrics(vendors, inventory);
 
-  // Material / Resin Breakdown (kg/month)
+  // Material Breakdown (kg/month)
   const resinMap = new Map<string, { kg: number; isPlastic: boolean; units: number }>();
   for (const item of inventory) {
     const kg = (item.monthlyUnits * item.unitWeightGrams) / 1000;
@@ -81,41 +82,41 @@ export function ReportsAndHistory({
     const inventoryRows = inventory.map((item) => {
       const vendor = vendors.find((v) => v.id === item.vendorId);
       return {
-        SKU: item.sku,
-        Product: item.name,
-        Vendor: vendor?.name || '',
-        Department: vendor?.department || '',
-        Category: item.category,
-        Material: item.material,
-        ResinCode: item.resinCode,
-        SingleUsePlastic: item.isSingleUsePlastic ? 'Yes' : 'No',
-        MonthlyUnits: item.monthlyUnits,
-        MonthlyMassKg: Number(
+        ItemCode: item.sku,
+        ItemName: item.name,
+        Shop: vendor?.name || '',
+        CampusArea: vendor?.department || '',
+        Type: item.category,
+        MadeOf: item.material,
+        Label: item.resinCode,
+        ThrowawayPlastic: item.isSingleUsePlastic ? 'Yes' : 'No',
+        MonthlyAmount: item.monthlyUnits,
+        MonthlyWeightKg: Number(
           ((item.monthlyUnits * item.unitWeightGrams) / 1000).toFixed(2)
         ),
-        UnitCostUsd: item.unitCostUsd,
-        ComplianceStatus: item.complianceStatus,
+        CostEachPhp: item.unitCostUsd,
+        Status: getStatusDisplayLabel(item.complianceStatus),
         LastChecked: item.lastChecked,
       };
     });
 
     const leaderboardRows = vendorMetrics.map((vm) => ({
-      Vendor: vm.vendor.name,
-      Department: vm.vendor.department,
+      Shop: vm.vendor.name,
+      CampusArea: vm.vendor.department,
       Location: vm.vendor.location,
-      ComplianceRatePct: vm.complianceRate,
-      CompliantSKUs: vm.compliantCount,
-      FlaggedSKUs: vm.nonCompliantCount,
-      MonthlyDivertedKg: Number(vm.divertedKg.toFixed(1)),
+      PlasticFreePct: vm.complianceRate,
+      PlasticFreeItems: vm.compliantCount,
+      ItemsNeedingSwap: vm.nonCompliantCount,
+      MonthlyPlasticSavedKg: Number(vm.divertedKg.toFixed(1)),
       TotalEcoPoints: vm.totalEcoPoints,
     }));
 
     const reportRows = wasteReports.map((wr) => ({
-      Title: wr.title,
+      Headline: wr.title,
       Location: wr.location,
-      Department: wr.department,
-      Category: wr.category,
-      Severity: wr.severity,
+      CampusArea: wr.department,
+      Type: wr.category,
+      Urgency: wr.severity,
       Status: wr.status,
       ReportedBy: wr.reportedBy,
       Timestamp: wr.reportedAt,
@@ -125,12 +126,12 @@ export function ReportsAndHistory({
     XLSX.utils.book_append_sheet(
       wb,
       XLSX.utils.json_to_sheet(inventoryRows),
-      'Inventory Compliance'
+      'Shop Eligibility'
     );
     XLSX.utils.book_append_sheet(
       wb,
       XLSX.utils.json_to_sheet(leaderboardRows),
-      'Vendor EcoPoints'
+      'Shop EcoPoints'
     );
     XLSX.utils.book_append_sheet(
       wb,
@@ -138,7 +139,7 @@ export function ReportsAndHistory({
       'Waste Reports'
     );
 
-    const filename = `ecotrack-compliance-report-${new Date()
+    const filename = `ecotrack-campus-report-${new Date()
       .toISOString()
       .slice(0, 10)}.xlsx`;
     XLSX.writeFile(wb, filename);
@@ -151,14 +152,14 @@ export function ReportsAndHistory({
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
     doc.setTextColor(21, 128, 61);
-    doc.text('EcoTrack Campus Plastic Compliance Report', 40, y);
+    doc.text('EcoTrack Campus Plastic-Free Report', 40, y);
 
     y += 20;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
     doc.setTextColor(71, 85, 105);
     doc.text(
-      `Generated: ${new Date().toISOString().slice(0, 10)}   |   Period: ${timeframe}`,
+      `Created: ${new Date().toISOString().slice(0, 10)}   |   Period: ${timeframe}`,
       40,
       y
     );
@@ -167,21 +168,21 @@ export function ReportsAndHistory({
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(15, 23, 42);
-    doc.text('Campus Summary Metrics', 40, y);
+    doc.text('Campus Summary', 40, y);
 
     y += 18;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
-    doc.text(`Total Vendors Monitored: ${vendors.length}`, 40, y);
-    doc.text(`Total Packaging SKUs: ${inventory.length}`, 260, y);
+    doc.text(`Campus Shops Tracked: ${vendors.length}`, 40, y);
+    doc.text(`Total Items Tracked: ${inventory.length}`, 260, y);
     y += 16;
     doc.text(
-      `Remaining Plastic Mass: ${totalMonthlyPlasticKg.toFixed(1)} kg/mo`,
+      `Remaining Plastic Weight: ${totalMonthlyPlasticKg.toFixed(1)} kg/mo`,
       40,
       y
     );
     doc.text(
-      `Plastic-Free Diverted: ${totalMonthlyDivertedKg.toFixed(1)} kg/mo`,
+      `Plastic-Free Weight Saved: ${totalMonthlyDivertedKg.toFixed(1)} kg/mo`,
       260,
       y
     );
@@ -189,14 +190,14 @@ export function ReportsAndHistory({
     y += 28;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
-    doc.text('Vendor Compliance & EcoPoints Standings', 40, y);
+    doc.text('Shop Plastic-Free Standings', 40, y);
 
     y += 18;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
-    doc.text('Vendor', 40, y);
-    doc.text('Department', 200, y);
-    doc.text('Compliance', 360, y);
+    doc.text('Shop', 40, y);
+    doc.text('Campus Area', 200, y);
+    doc.text('Plastic-Free', 360, y);
     doc.text('EcoPoints', 450, y);
 
     y += 8;
@@ -223,7 +224,7 @@ export function ReportsAndHistory({
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
-    doc.text('Flagged Non-Compliant SKUs', 40, y);
+    doc.text('Items Needing a Plastic-Free Swap', 40, y);
 
     const flagged = inventory.filter((i) => i.complianceStatus === 'Non-Compliant');
     doc.setFont('helvetica', 'normal');
@@ -250,7 +251,7 @@ export function ReportsAndHistory({
       }
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(12);
-      doc.text('AI Executive Sustainability Brief', 40, y);
+      doc.text('Campus Sustainability Summary', 40, y);
       y += 16;
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
@@ -259,7 +260,7 @@ export function ReportsAndHistory({
     }
 
     doc.save(
-      `ecotrack-compliance-report-${new Date().toISOString().slice(0, 10)}.pdf`
+      `ecotrack-campus-report-${new Date().toISOString().slice(0, 10)}.pdf`
     );
   };
 
@@ -272,22 +273,22 @@ export function ReportsAndHistory({
         focusArea,
         metrics: {
           totalVendors: vendors.length,
-          totalSkus: inventory.length,
+          totalItems: inventory.length,
           totalMonthlyPlasticKg: Number(totalMonthlyPlasticKg.toFixed(1)),
           totalMonthlyDivertedKg: Number(totalMonthlyDivertedKg.toFixed(1)),
           trendLast6Months: trendData,
-          vendorSummary: vendorMetrics.map((vm) => ({
-            vendor: vm.vendor.name,
-            complianceRate: vm.complianceRate,
+          shopSummary: vendorMetrics.map((vm) => ({
+            shop: vm.vendor.name,
+            plasticFreePct: vm.complianceRate,
             ecoPoints: vm.totalEcoPoints,
-            nonCompliantSkus: vm.nonCompliantCount,
+            itemsNeedingSwap: vm.nonCompliantCount,
           })),
         },
       });
       setBrief(res);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Failed to generate AI sustainability brief.'
+        err instanceof Error ? err.message : 'Unable to write summary right now.'
       );
     } finally {
       setGenerating(false);
@@ -301,14 +302,14 @@ export function ReportsAndHistory({
   return (
     <div className="space-y-6">
       {/* Header + Export Controls */}
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            Exportable Reports & Activity History
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Reports & Activity History
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Download compliance reports as Excel (.xlsx) or PDF, generate AI executive
-            briefs, and inspect the complete campus audit trail.
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Download reports as Excel (.xlsx) or PDF, write a quick AI campus summary,
+            and browse recent campus updates.
           </p>
         </div>
 
@@ -316,15 +317,15 @@ export function ReportsAndHistory({
           <button
             type="button"
             onClick={handleExportExcel}
-            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800 hover:bg-emerald-100 whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 whitespace-nowrap shrink-0"
           >
             <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-            <span>Export Excel (.xlsx)</span>
+            <span>Download Excel (.xlsx)</span>
           </button>
           <button
             type="button"
             onClick={handleExportPdf}
-            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-800 whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-800 whitespace-nowrap shrink-0"
           >
             <FileText className="h-4 w-4" aria-hidden="true" />
             <span>Download PDF</span>
@@ -332,96 +333,106 @@ export function ReportsAndHistory({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
           >
-            <Printer className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <Printer
+              className="h-4 w-4 text-slate-600 dark:text-slate-400"
+              aria-hidden="true"
+            />
             <span>Print</span>
           </button>
         </div>
       </div>
 
-      {/* Material Breakdown + AI Executive Brief */}
+      {/* Material Breakdown + AI Summary */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-span-5">
-          <h2 className="text-base font-semibold text-slate-900">
-            Packaging Mass by Material / Resin
+        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6 lg:col-span-5">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            Monthly Weight by Material
           </h2>
-          <p className="text-xs text-slate-500">
-            Red bars denote petroleum plastics; green bars denote fiber/reuse
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            Red bars are throwaway plastics; green bars are eligible plastic-free materials
           </p>
 
-          <div className="mt-5 space-y-3.5">
-            {resinBreakdown.map((row) => {
-              const widthPct = Math.max(4, Math.round((row.kg / maxResinKg) * 100));
-              return (
-                <div key={row.resin}>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono font-medium text-slate-800">
-                      {row.resin}
-                    </span>
-                    <span className="font-mono text-slate-600 tabular-nums">
-                      {row.kg.toFixed(1)} kg/mo
-                    </span>
+          {resinBreakdown.length === 0 ? (
+            <div className="mt-6 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+              No checked shop items yet. Breakdown bars appear once Shop Managers fill out
+              the eligibility checklist.
+            </div>
+          ) : (
+            <div className="mt-5 space-y-3.5">
+              {resinBreakdown.map((row) => {
+                const widthPct = Math.max(4, Math.round((row.kg / maxResinKg) * 100));
+                return (
+                  <div key={row.resin}>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-900 dark:text-slate-100">
+                        {row.resin}
+                      </span>
+                      <span className="font-mono text-slate-700 dark:text-slate-300 tabular-nums">
+                        {row.kg.toFixed(1)} kg/mo
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        className={`h-full rounded-full ${
+                          row.isPlastic ? 'bg-red-500' : 'bg-emerald-700 dark:bg-emerald-500'
+                        }`}
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className={`h-full rounded-full ${
-                        row.isPlastic ? 'bg-red-500' : 'bg-emerald-700'
-                      }`}
-                      style={{ width: `${widthPct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 lg:col-span-7">
-          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6 lg:col-span-7">
+          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 dark:border-slate-800 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                AI Executive Sustainability Brief
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                AI Campus Summary
               </h2>
-              <p className="text-xs text-slate-500">
-                Include an AI-synthesized summary inside your exported PDF brief
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Write a plain-language summary you can include in your PDF download
               </p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center no-print">
               <select
-                aria-label="Reporting period"
+                aria-label="Report time period"
                 value={timeframe}
                 onChange={(e) => setTimeframe(e.target.value)}
-                className="min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-700 focus:outline-none sm:min-h-0 sm:w-auto"
+                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-emerald-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 sm:min-h-[40px] sm:w-auto"
               >
-                <option value="Nov 2026 Monthly Audit">Nov 2026 Audit</option>
-                <option value="Q4 2026 Sustainability Review">Q4 2026 Review</option>
+                <option value="Nov 2026 Monthly Review">Nov 2026 Review</option>
+                <option value="Q4 2026 Campus Summary">Q4 2026 Summary</option>
               </select>
               <select
-                aria-label="Focus area"
+                aria-label="Report topic focus"
                 value={focusArea}
                 onChange={(e) => setFocusArea(e.target.value)}
-                className="min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-700 focus:outline-none sm:min-h-0 sm:w-auto"
+                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-emerald-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 sm:min-h-[40px] sm:w-auto"
               >
-                <option value="Single-Use Plastic Elimination & Vendor Readiness">
-                  Plastic Elimination
+                <option value="Cutting Single-Use Plastics & Shop Readiness">
+                  Removing Plastics
                 </option>
-                <option value="Procurement Budget & Cost Optimization">
-                  Cost Optimization
+                <option value="Keeping Costs Low While Switching">
+                  Budget & Savings
                 </option>
               </select>
               <button
                 type="button"
                 onClick={handleGenerateBrief}
                 disabled={generating}
-                className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap sm:min-h-0 sm:w-auto"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap sm:min-h-[40px] sm:w-auto"
               >
                 {generating ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span>{generating ? 'Generating...' : 'Generate Brief'}</span>
+                <span>{generating ? 'Writing...' : 'Write Summary'}</span>
               </button>
             </div>
           </div>
@@ -429,51 +440,60 @@ export function ReportsAndHistory({
           {error && (
             <div
               role="alert"
-              className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+              className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400"
+                aria-hidden="true"
+              />
               <span>{error}</span>
             </div>
           )}
 
           {!brief && !generating && (
-            <div className="py-12 text-center text-sm text-slate-500">
-              Click <strong className="font-medium text-slate-800">Generate Brief</strong>{' '}
-              to synthesize live campus inventory, EcoPoints, and waste metrics.
+            <div className="py-12 text-center text-sm text-slate-600 dark:text-slate-400">
+              Click{' '}
+              <strong className="font-medium text-slate-900 dark:text-slate-100">
+                Write Summary
+              </strong>{' '}
+              to create a simple overview of campus progress and next steps.
             </div>
           )}
 
           {generating && (
-            <div className="flex flex-col items-center justify-center py-12">
-              <Loader2 className="h-7 w-7 animate-spin text-emerald-700" />
-              <p className="mt-2 text-xs text-slate-500">
-                Drafting executive sustainability brief...
+            <div className="flex flex-col items-center justify-center py-12" aria-live="polite">
+              <Loader2
+                className="h-7 w-7 animate-spin text-emerald-700 dark:text-emerald-400"
+                aria-hidden="true"
+              />
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+                Writing your campus summary...
               </p>
             </div>
           )}
 
           {brief && !generating && (
-            <div className="mt-4 space-y-4">
-              <p className="text-sm leading-relaxed text-slate-700">
+            <div className="mt-4 space-y-4" aria-live="polite">
+              <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
                 {brief.executiveSummary}
               </p>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-lg border border-slate-200 bg-[#F8FAF9] p-3.5">
-                  <h3 className="text-xs font-semibold text-emerald-800">
-                    Key Achievements
+                <div className="rounded-lg border border-slate-200 bg-[#F8FAF9] p-3.5 dark:border-slate-800 dark:bg-slate-950">
+                  <h3 className="text-xs font-semibold text-emerald-900 dark:text-emerald-400">
+                    Big Wins So Far
                   </h3>
-                  <ul className="mt-2 space-y-1 text-xs text-slate-700">
-                    {brief.keyAchievements.map((a, idx) => (
+                  <ul className="mt-2 space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                    {(brief.keyAchievements ?? []).map((a, idx) => (
                       <li key={idx}>• {a}</li>
                     ))}
                   </ul>
                 </div>
-                <div className="rounded-lg border border-slate-200 bg-[#F8FAF9] p-3.5">
-                  <h3 className="text-xs font-semibold text-slate-900">
-                    Next Quarter Targets
+                <div className="rounded-lg border border-slate-200 bg-[#F8FAF9] p-3.5 dark:border-slate-800 dark:bg-slate-950">
+                  <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    Next Goals
                   </h3>
-                  <ul className="mt-2 space-y-1 text-xs text-slate-700">
-                    {brief.nextQuarterTargets.map((t, idx) => (
+                  <ul className="mt-2 space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                    {(brief.nextQuarterTargets ?? []).map((t, idx) => (
                       <li key={idx}>• {t}</li>
                     ))}
                   </ul>
@@ -485,17 +505,19 @@ export function ReportsAndHistory({
       </div>
 
       {/* Activity History Audit Trail */}
-      <div className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+            <History
+              className="h-4 w-4 text-emerald-700 dark:text-emerald-400"
+              aria-hidden="true"
+            />
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Activity History
               </h2>
-              <p className="text-xs text-slate-500">
-                Live audit trail of inventory changes, AI/QR scans, compliance updates,
-                and EcoPoints
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Recent eligibility checks, scans, rule checks, waste reports, and EcoPoints
               </p>
             </div>
           </div>
@@ -506,45 +528,58 @@ export function ReportsAndHistory({
             onChange={(e) =>
               setActivityFilter(e.target.value as 'all' | ActivityType)
             }
-            className="min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-700 focus:outline-none sm:min-h-0 sm:w-auto"
+            className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-emerald-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 sm:min-h-[40px] sm:w-auto"
           >
-            <option value="all">All Events</option>
-            <option value="Inventory">Inventory</option>
-            <option value="AI Scan">AI Scans</option>
+            <option value="all">All Updates</option>
+            <option value="Location Proposal">Shop Proposals</option>
+            <option value="Inventory">Shop Eligibility</option>
+            <option value="AI Scan">Photo Checks</option>
             <option value="QR Scan">QR Scans</option>
-            <option value="Compliance">Compliance</option>
+            <option value="Compliance">Rule Checks</option>
             <option value="Waste Report">Waste Reports</option>
             <option value="EcoPoints">EcoPoints</option>
             <option value="Challenge">Challenges</option>
           </select>
         </div>
 
-        <div className="divide-y divide-slate-100">
-          {filteredActivity.map((entry) => (
-            <div
-              key={entry.id}
-              className="flex flex-col gap-1.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700">
-                    {entry.type}
-                  </span>
-                  <span className="text-sm font-medium text-slate-900">
-                    {entry.action}
-                  </span>
+        {filteredActivity.length === 0 ? (
+          <div className="p-8 text-center text-sm text-slate-600 dark:text-slate-400">
+            {activityLog.length === 0
+              ? 'No activity recorded yet. Updates appear as Shop Managers and Students use EcoTrack.'
+              : 'No updates match this activity filter.'}
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {filteredActivity.map((entry) => (
+              <div
+                key={entry.id}
+                className="flex flex-col gap-1.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      {entry.type}
+                    </span>
+                    <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                      {entry.action}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
+                    {entry.details}
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-slate-600">{entry.details}</p>
+                <div className="text-left sm:text-right shrink-0">
+                  <p className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                    {entry.actor}
+                  </p>
+                  <p className="font-mono text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                    {entry.timestamp}
+                  </p>
+                </div>
               </div>
-              <div className="text-left sm:text-right shrink-0">
-                <p className="text-xs font-medium text-slate-700">{entry.actor}</p>
-                <p className="font-mono text-[11px] text-slate-400 tabular-nums">
-                  {entry.timestamp}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

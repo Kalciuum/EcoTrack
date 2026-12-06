@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -9,7 +10,7 @@
 @layer base {
   html,
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -19,8 +20,32 @@
     color: #0F172A;
   }
 
+  html.dark body {
+    background-color: #020617;
+    color: #F1F5F9;
+  }
+
+  html.text-large {
+    font-size: 17px;
+  }
+
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+  }
+
+  button,
+  a,
+  select {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid #047857;
+    outline-offset: 2px;
+  }
+
+  html.dark :focus-visible {
+    outline-color: #34D399;
   }
 
   @media (max-width: 639px) {
@@ -38,6 +63,14 @@
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

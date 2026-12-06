@@ -1,14 +1,62 @@
-export type UserRole = 'officer' | 'admin' | 'vendor' | 'student';
+export type UserRole = 'superadmin' | 'officer' | 'admin' | 'vendor' | 'student';
+
+export type AccountStatus = 'Pending' | 'Approved' | 'Declined';
+
+export interface ManagedAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  roleLabel: string;
+  organization: string;
+  applicationReason: string;
+  status: AccountStatus;
+  createdAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+  reviewNotes?: string;
+}
+
+export interface AuthSession {
+  id: string;
+  role: UserRole;
+  roleLabel: string;
+  fullName: string;
+  email: string;
+  organization: string;
+  token: string;
+  loggedInAt: string;
+}
+
+export interface AuthStatusInfo {
+  adminConfigured: boolean;
+  envPasscodeActive: boolean;
+  roleLabels: Record<UserRole, string>;
+}
 
 export type NavView =
   | 'dashboard'
+  | 'account-approvals'
   | 'inventory'
   | 'scanner'
   | 'compliance'
   | 'alternatives'
   | 'waste-reports'
   | 'challenges'
-  | 'reports';
+  | 'reports'
+  | 'settings';
+
+export type DefaultStartView = 'dashboard' | 'challenges' | 'inventory' | 'scanner';
+
+export interface UserPreferences {
+  darkMode: boolean;
+  largeText: boolean;
+  reduceMotion: boolean;
+  showPointsToasts: boolean;
+  defaultView: DefaultStartView;
+  displayNameOverride: string;
+  departmentNote: string;
+}
 
 export type ComplianceStatus = 'Compliant' | 'Transitioning' | 'Non-Compliant';
 
@@ -30,6 +78,26 @@ export interface Vendor {
   targetDate: string;
   lastAuditDate: string;
   bonusEcoPoints: number;
+}
+
+export type LocationProposalStatus = 'Pending' | 'Approved' | 'Declined';
+
+export interface LocationProposal {
+  id: string;
+  shopName: string;
+  location: string;
+  department: string;
+  category: string;
+  applicantName: string;
+  applicantEmail: string;
+  targetDate: string;
+  plasticFreePlan: string;
+  estimatedMonthlyItems: number;
+  submittedAt: string;
+  status: LocationProposalStatus;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewNotes?: string;
 }
 
 export interface InventoryItem {
@@ -114,7 +182,12 @@ export interface AppNotification {
   id: string;
   title: string;
   message: string;
-  category: 'Compliance Alert' | 'Waste Report' | 'Challenge' | 'EcoPoints';
+  category:
+    | 'Compliance Alert'
+    | 'Waste Report'
+    | 'Challenge'
+    | 'EcoPoints'
+    | 'Location Proposal';
   severity: 'critical' | 'warning' | 'info';
   timestamp: string;
   read: boolean;
@@ -128,7 +201,8 @@ export type ActivityType =
   | 'Compliance'
   | 'Waste Report'
   | 'EcoPoints'
-  | 'Challenge';
+  | 'Challenge'
+  | 'Location Proposal';
 
 export interface ActivityEntry {
   id: string;
@@ -201,3 +275,32 @@ export interface SustainabilityBrief {
   criticalBottlenecks: string[];
   nextQuarterTargets: string[];
 }
+
+export interface StudentPerk {
+  id: string;
+  title: string;
+  costPoints: number;
+  description: string;
+  locationNote: string;
+}
+
+export interface RedeemedReward {
+  id: string;
+  perkId: string;
+  title: string;
+  code: string;
+  costPoints: number;
+  redeemedAt: string;
+  redeemedBy: string;
+}
+
+export interface StudentIncentivesState {
+  points: number;
+  reusableCheckIns: number;
+  scansCount: number;
+  reportsCount: number;
+  rulesCheckedCount: number;
+  lastCheckInDate: string;
+  redeemedRewards: RedeemedReward[];
+}
+
